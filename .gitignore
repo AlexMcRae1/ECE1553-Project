@@ -205,6 +205,10 @@ cython_debug/
 # Temporary file for partial code execution
 tempCodeRunnerFile.py
 
+# Generated model weights and plots
+/model_weights/
+/images/
+
 # Ruff stuff:
 .ruff_cache/
 
