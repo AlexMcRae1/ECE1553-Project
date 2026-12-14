@@ -3,7 +3,7 @@ import torch.nn as nn
 from torchvision import models
 
 # Create a lightly modified version of ResNet 18 for use in project
-def create_resnet():
+def create_resnet(dropout=0.0):
   model = models.resnet18(weights=None)
 
   # Modify first convolution for 32x32 images
@@ -19,7 +19,12 @@ def create_resnet():
   # We do this to avoid removing spatial dimensions immediately
   model.maxpool = nn.Identity()
 
-  # Change final classification layer to 10 classes
-  model.fc = nn.Linear(model.fc.in_features, 10)
+  if dropout > 0:
+    model.fc = nn.Sequential(
+        nn.Dropout(p=dropout),
+        nn.Linear(model.fc.in_features, 10)
+    )
+  else:
+    model.fc = nn.Linear(model.fc.in_features, 10)
 
   return model

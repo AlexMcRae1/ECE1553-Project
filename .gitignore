@@ -208,6 +208,9 @@ tempCodeRunnerFile.py
 # Generated model weights and plots
 /model_weights/
 /images/
+/phase2_results/
+/tuning_results/
+/logs/
 
 # Ruff stuff:
 .ruff_cache/
@@ -222,3 +225,5 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+*.pt
+*.log

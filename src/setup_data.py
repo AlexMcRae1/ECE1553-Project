@@ -64,9 +64,37 @@ def split_CIFAR_data(
 
 
 # Puts the datasets into data loaders for efficient retrieval in training.
-def make_data_loaders(train, val, test, batch_size):
-  train_loader = DataLoader(train, batch_size=batch_size, shuffle=True)
-  val_loader = DataLoader(val, batch_size=batch_size, shuffle=False)
-  test_loader = DataLoader(test, batch_size=batch_size, shuffle=False)
 
-  return train_loader, val_loader, test_loader
+def make_data_loaders(train, val, test, batch_size, num_workers=12):
+
+    train_loader = DataLoader(
+        train,
+        batch_size=batch_size,
+        shuffle=True,
+        num_workers=num_workers,
+        pin_memory=True,
+        persistent_workers=num_workers > 0,
+        prefetch_factor=4 if num_workers > 0 else None
+    )
+
+    val_loader = DataLoader(
+        val,
+        batch_size=batch_size,
+        shuffle=False,
+        num_workers=2,
+        pin_memory=True,
+        persistent_workers=True,
+        prefetch_factor=2
+    )
+
+    test_loader = DataLoader(
+        test,
+        batch_size=batch_size,
+        shuffle=False,
+        num_workers=2,
+        pin_memory=True,
+        persistent_workers=True,
+        prefetch_factor=2
+    )
+
+    return train_loader, val_loader, test_loader
