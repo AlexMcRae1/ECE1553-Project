@@ -1,6 +1,5 @@
 
 import csv
-from pathlib import Path
 
 import numpy as np
 from scipy import stats
@@ -11,42 +10,16 @@ matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt
 
-
-# Project paths
-ROOT = Path(__file__).resolve().parents[2]
-
-RESULTS_FILE = (
-    ROOT
-    / "phase2_results"
-    / "20261214_011948"
-    / "cifar10c_accuracy.csv"
-)
-
-FIGURES_DIR = ROOT / "analysis_results" / "figures"
-TABLES_DIR = ROOT / "analysis_results" / "tables"
-
-FIGURES_DIR.mkdir(parents=True, exist_ok=True)
-TABLES_DIR.mkdir(parents=True, exist_ok=True)
+from analysis_common import create_context, read_result_rows
 
 
-# Experimental configuration
-CONDITIONS = [
-    "baseline",
-    "noise",
-    "blur",
-    "brightness",
-    "compression"
-]
-
-LABELS = [
-    "Baseline",
-    "Gaussian Noise",
-    "Gaussian Blur",
-    "Brightness/Contrast",
-    "JPEG Compression"
-]
-
-SEEDS = [0, 1, 2]
+CONTEXT = create_context(
+    "Calculate seed-level CIFAR-10-C robustness statistics.")
+CONDITIONS = CONTEXT.conditions
+LABELS = CONTEXT.labels
+SEEDS = CONTEXT.seeds
+FIGURES_DIR = CONTEXT.figures_dir
+TABLES_DIR = CONTEXT.tables_dir
 SEVERITIES = [1, 2, 3, 4, 5]
 
 UNSEEN = [
@@ -67,13 +40,10 @@ UNSEEN = [
 ]
 
 
-# Load Phase 2 evaluation results
-with open(RESULTS_FILE, newline="") as file:
-
-    rows = [
-        row for row in csv.DictReader(file)
-        if row["phase"] == "phase2"
-    ]
+rows = [
+    row for row in read_result_rows(CONTEXT, "cifar10c_accuracy.csv")
+    if row["phase"] == "phase2"
+]
 
 
 # Index experimental results
@@ -232,7 +202,7 @@ for condition in CONDITIONS[1:]:
         / baseline_error
     ) * 100
 
-    # Paired t-test across the three seeds
+    # Paired t-test across the configured training seeds.
     test = stats.ttest_rel(values, baseline)
 
     raw_p_values.append(float(test.pvalue))
@@ -251,7 +221,7 @@ for condition in CONDITIONS[1:]:
     })
 
 
-# Adjust p-values for four comparisons
+# Adjust p-values across all augmented conditions.
 adjusted_p_values = holm_correction(raw_p_values)
 
 for row, adjusted in zip(
@@ -310,12 +280,12 @@ for i, condition in enumerate(CONDITIONS):
     )
 
 ax.set_xticks(x)
-ax.set_xticklabels(LABELS, rotation=15)
+ax.set_xticklabels(LABELS, rotation=35, ha="right")
 
 ax.set_ylabel("Mean Unseen Accuracy (%)")
 
 ax.set_title(
-    "Consistency Across Three Training Seeds"
+    f"Consistency Across {len(SEEDS)} Training Seeds"
 )
 
 ax.grid(axis="y", alpha=0.3)
@@ -415,7 +385,7 @@ ax.set_title(
     "Classification Error Reduction on Unseen Corruptions"
 )
 
-ax.tick_params(axis="x", rotation=15)
+ax.tick_params(axis="x", rotation=35)
 ax.grid(axis="y", alpha=0.3)
 
 fig.tight_layout()
@@ -453,14 +423,14 @@ for label, row in zip(LABELS[1:], summary):
         f"{label:<25}"
         f"{row['mean_gain_pp']:>12.2f}"
         f"{row['relative_error_reduction']:>17.2f}"
-        f"{row['improved_seeds']:>15}/3"
+        f"{row['improved_seeds']:>15}/{len(SEEDS)}"
         f"{row['holm_adjusted_p']:>15.6f}"
     )
 
 print("=" * 105)
 
 print("\nNote: Statistical tests are exploratory")
-print("because only three training seeds are available.")
+print("because only a small number of training seeds are available.")
 
 print("\nFigures saved to:", FIGURES_DIR)
 print("Tables saved to:", TABLES_DIR)

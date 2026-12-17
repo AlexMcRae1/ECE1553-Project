@@ -1,15 +1,21 @@
-"""Evaluate the Phase 2 models and the 5 Phase 1 selected models on CIFAR-10-C.
+"""Evaluate trained models and the Phase 1 selected models on CIFAR-10-C.
 
 CIFAR-10-C = the CIFAR-10 test set with 19 corruptions x 5 severities.
 Each <corruption>.npy holds 50,000 images: rows 0-9,999 are severity 1, ...,
 rows 40,000-49,999 are severity 5. labels.npy holds the labels.
 
-Evaluation only. Writes cifar10c_accuracy.csv into the Phase 2 folder.
+Evaluation only. Writes cifar10c_accuracy.csv into the training run folder.
+
+The conditions and seeds are read from the training run's config.json, so the
+same evaluator supports both individual and combined augmentation runs.
 
 Run from the project root:
     python src/evaluate_cifar10c.py phase2_results/<timestamp>
+    python src/evaluate_cifar10c.py combination_results/<timestamp>
 """
+import argparse
 import csv
+import json
 import sys
 from pathlib import Path
 
@@ -20,9 +26,10 @@ SRC = Path(__file__).resolve().parent
 sys.path.insert(0, str(SRC))
 from models import create_resnet  # noqa: E402
 
-C10C_DIR = Path("/workspace/datasets/CIFAR-10-C")
+C10C_DIR = Path("/") / "CIFAR-10-C"
 PHASE1_DIR = SRC.parent / "tuning_results" / "20261213_040130"
-CONDITIONS = ["baseline", "noise", "blur", "brightness", "compression"]
+PHASE1_CONDITIONS = ["baseline", "noise", "blur", "brightness", "compression"]
+DEFAULT_SEEDS = [0, 1, 2]
 device = torch.device("cuda")
 
 
@@ -46,14 +53,39 @@ def accuracy_per_severity(model, images, labels):
     return [round(v * 100, 2) for v in correct.tolist()]
 
 
-def main():
-    run_dir = Path(sys.argv[1])
+def model_entries(run_dir):
+    config_path = run_dir / "config.json"
+    if config_path.exists():
+        with open(config_path) as f:
+            config = json.load(f)
+        conditions = config["conditions"]
+        seeds = config["seeds"]
+    else:
+        # Preserve compatibility with older result folders lacking a config.
+        conditions = PHASE1_CONDITIONS
+        seeds = DEFAULT_SEEDS
 
     # (phase, condition, seed, checkpoint path)
-    entries = [("phase2", c, s, run_dir / f"{c}_seed{s}.pt")
-               for s in [0, 1, 2] for c in CONDITIONS]
-    entries += [("phase1", c, 0, PHASE1_DIR / c / "best_resnet.pt")
-                for c in CONDITIONS]
+    entries = [("phase2", condition, seed,
+                run_dir / f"{condition}_seed{seed}.pt")
+               for seed in seeds for condition in conditions]
+    entries += [("phase1", condition, 0,
+                 PHASE1_DIR / condition / "best_resnet.pt")
+                for condition in PHASE1_CONDITIONS]
+    missing = [str(path) for _, _, _, path in entries if not path.is_file()]
+    if missing:
+        raise FileNotFoundError(
+            "Missing model checkpoints:\n" + "\n".join(missing))
+    return entries
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("run_dir", type=Path,
+                        help="trained-model results folder")
+    run_dir = parser.parse_args().run_dir
+
+    entries = model_entries(run_dir)
     models = [load_model(e[3]) for e in entries]
 
     labels = torch.from_numpy(np.load(C10C_DIR / "labels.npy").astype(np.int64)).to(device)

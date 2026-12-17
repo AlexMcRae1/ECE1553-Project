@@ -1,7 +1,6 @@
 
 import csv
 import json
-from pathlib import Path
 
 import numpy as np
 import matplotlib
@@ -10,40 +9,17 @@ matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt
 
-
-# Project paths
-ROOT = Path(__file__).resolve().parents[2]
-
-RESULTS_DIR = (
-    ROOT / "phase2_results" / "20261214_011948"
-)
-
-FIGURES_DIR = ROOT / "analysis_results" / "figures"
-TABLES_DIR = ROOT / "analysis_results" / "tables"
-
-FIGURES_DIR.mkdir(parents=True, exist_ok=True)
-TABLES_DIR.mkdir(parents=True, exist_ok=True)
+from analysis_common import create_context
 
 
-# Experimental configuration
-CONDITIONS = [
-    "baseline",
-    "noise",
-    "blur",
-    "brightness",
-    "compression"
-]
-
-LABELS = [
-    "Baseline",
-    "Gaussian Noise",
-    "Gaussian Blur",
-    "Brightness/Contrast",
-    "JPEG Compression"
-]
-
-SEEDS = [0, 1, 2]
-EPOCHS = np.arange(1, 41)
+CONTEXT = create_context(
+    "Compare training and validation curves across conditions.")
+CONDITIONS = CONTEXT.conditions
+LABELS = CONTEXT.labels
+SEEDS = CONTEXT.seeds
+EPOCHS = np.arange(1, CONTEXT.epochs + 1)
+FIGURES_DIR = CONTEXT.figures_dir
+TABLES_DIR = CONTEXT.tables_dir
 
 METRICS = [
     "train_loss",
@@ -64,7 +40,7 @@ for condition in CONDITIONS:
             f"{condition}_seed{seed}_history.json"
         )
 
-        path = RESULTS_DIR / filename
+        path = CONTEXT.run_for_condition(condition) / filename
 
         with open(path) as file:
             history = json.load(file)
@@ -74,7 +50,7 @@ for condition in CONDITIONS:
             for row in history
         ]
 
-        # Validate all 40 epochs
+        # Ensure each history covers the configured training duration.
         if epochs != EPOCHS.tolist():
             raise ValueError(
                 f"Unexpected epochs in {filename}"
@@ -112,7 +88,7 @@ for condition in CONDITIONS:
 
 
 # Calculate mean and standard deviation
-# across the three training seeds
+# across the configured training seeds
 aggregated = {}
 
 for condition in CONDITIONS:
@@ -222,7 +198,7 @@ def plot_metric(
     ax.set_ylabel(ylabel)
     ax.set_title(title)
 
-    ax.legend()
+    ax.legend(ncol=3)
     ax.grid(alpha=0.3)
 
     fig.tight_layout()
@@ -264,11 +240,14 @@ plot_metric(
 
 
 # Figure 4: Training versus validation loss
+columns = 3
+rows = (len(CONDITIONS) + columns - 1) // columns
 fig, axes = plt.subplots(
-    2, 3,
-    figsize=(16, 9),
+    rows, columns,
+    figsize=(16, 4.5 * rows),
     sharex=True,
-    sharey=True
+    sharey=True,
+    squeeze=False,
 )
 
 for ax, condition, label in zip(
@@ -318,8 +297,8 @@ for ax, condition, label in zip(
     ax.legend()
     ax.grid(alpha=0.3)
 
-# Hide unused subplot
-axes.flat[-1].axis("off")
+for ax in axes.flat[len(CONDITIONS):]:
+    ax.axis("off")
 
 fig.suptitle(
     "Training vs. Validation Loss",
@@ -408,7 +387,7 @@ with open(
 
 
 # Figure 5: Final validation accuracy
-fig, ax = plt.subplots(figsize=(11, 6))
+fig, ax = plt.subplots(figsize=(14, 7))
 
 bars = ax.bar(
     LABELS,
@@ -433,10 +412,10 @@ ax.set_ylabel("Validation Accuracy (%)")
 ax.set_ylim(0, 100)
 
 ax.set_title(
-    "Final Validation Accuracy at Epoch 40"
+    f"Final Validation Accuracy at Epoch {EPOCHS[-1]}"
 )
 
-ax.tick_params(axis="x", rotation=15)
+ax.tick_params(axis="x", rotation=35)
 ax.grid(axis="y", alpha=0.3)
 
 fig.tight_layout()
