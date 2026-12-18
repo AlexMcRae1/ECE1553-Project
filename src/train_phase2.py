@@ -1,26 +1,14 @@
-"""Phase 2: controlled comparison of CIFAR-10 training augmentations.
+"""Train ResNet-18 from scratch on CIFAR-10 under each training condition.
 
-Every condition uses the SAME training recipe (informed by the Phase 1 grid):
-  - standard CIFAR augmentation for ALL conditions:
-      RandomCrop(32, padding=4) + RandomHorizontalFlip
-  - plus the condition's own augmentation with p=0.5 (none for baseline)
-  - Adam, lr 1e-3, batch size 128, dropout 0.3, no weight decay
-  - a fixed 40 epochs with a cosine LR schedule over all 40 epochs
-  - NO early stopping: the FINAL model is kept. Validation (clean) is only
-    monitored and logged; it is never used to pick a checkpoint.
-  - seeds 0, 1, 2 (model init + augmentation randomness). The train/val
-    split itself stays fixed (split seed 0), as in Phase 1.
-Each finished model is scored on the same five test sets as
-evaluate_models.py (seed 42, built once, identical for every model).
-
-Single-augmentation runs write into a NEW folder phase2_results/<timestamp>/.
-Combination runs write into combination_results/<timestamp>/. Both can resume
-from the folder given with --resume. Never reads or changes Phase 1 checkpoints.
+Recipe: RandomCrop(32, padding=4) + horizontal flip for all conditions, plus the
+condition's augmentation with p=0.5; Adam, lr 1e-3, batch size 128, dropout 0.3,
+40 epochs with a cosine schedule, final model kept, seeds 0-2. Each model is
+scored on the five fixed test sets from evaluate_models.py.
 
 Usage (from the project root):
-  python src/train_phase2.py --smoke        # 1 run, 2 epochs: quick check
-  python src/train_phase2.py                # full: 5 conditions x 3 seeds
-  python src/train_phase2.py --combinations  # 4 combinations x 3 seeds
+  python src/train_phase2.py --smoke
+  python src/train_phase2.py
+  python src/train_phase2.py --combinations
   python src/train_phase2.py --resume phase2_results/<timestamp>
 """
 import argparse
@@ -41,10 +29,10 @@ from torchvision import transforms
 SRC = Path(__file__).resolve().parent
 sys.path.insert(0, str(SRC))
 
-import augmentations  # noqa: E402
-import models  # noqa: E402
-import setup_data  # noqa: E402
-from evaluate_models import AUGMENTATIONS, create_test_loaders, evaluate  # noqa: E402
+import augmentations
+import models
+import setup_data
+from evaluate_models import AUGMENTATIONS, create_test_loaders, evaluate
 
 PROJECT_ROOT = SRC.parent
 CONDITIONS = ["baseline", "noise", "blur", "brightness", "compression"]
@@ -53,7 +41,6 @@ COMBINATION_CONDITIONS = [
     "compression_blur", "compression_brightness",
 ]
 ALL_CONDITIONS = CONDITIONS + COMBINATION_CONDITIONS
-# Test-set names from evaluate_models.py; "baseline" there means clean images
 TEST_COLUMNS = {t: ("test_clean" if t == "baseline" else f"test_{t}")
                 for t in AUGMENTATIONS}
 
@@ -67,7 +54,6 @@ def build_train_transforms():
     tfs = {
         "baseline": transforms.Compose(
             [*STANDARD, transforms.ToTensor(), normalize]),
-        # Noise works on tensors in [0, 1], so it goes after ToTensor
         "noise": transforms.Compose(
             [*STANDARD, transforms.ToTensor(),
              transforms.RandomApply(
@@ -213,7 +199,6 @@ def main():
     torch.set_float32_matmul_precision("high")
     torch.set_num_threads(1)
 
-    # Output folder: always new, unless resuming our own Phase 2 folder
     if args.resume:
         out_dir = Path(args.resume)
         if not (out_dir / "config.json").exists():
@@ -260,7 +245,6 @@ def main():
     test_loaders = create_test_loaders()
     train_tfs = build_train_transforms()
 
-    # Seeds outer, so a complete set of 5 conditions finishes first
     for i, (condition, seed) in enumerate(todo, 1):
         print("\n" + "=" * 60)
         print(f"Run {i}/{len(todo)}: {condition}, seed {seed}")

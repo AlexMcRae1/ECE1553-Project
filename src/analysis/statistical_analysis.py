@@ -46,7 +46,6 @@ rows = [
 ]
 
 
-# Index experimental results
 results = {}
 
 for row in rows:
@@ -69,7 +68,6 @@ for row in rows:
     results[key] = accuracy
 
 
-# Validate required measurements
 expected = {
     (condition, seed, corruption, severity)
     for condition in CONDITIONS
@@ -84,7 +82,6 @@ if missing:
     raise ValueError(f"Missing measurements: {missing}")
 
 
-# Calculate unseen accuracy separately for each seed
 def seed_averages(condition):
 
     return np.array([
@@ -108,7 +105,6 @@ baseline = seed_results["baseline"]
 baseline_mean = baseline.mean()
 
 
-# Save individual seed results
 with open(
     TABLES_DIR / "seed_accuracy_comparison.csv",
     "w",
@@ -138,7 +134,6 @@ with open(
             ])
 
 
-# Calculate 95% confidence interval
 def confidence_interval(values):
 
     mean = values.mean()
@@ -154,7 +149,6 @@ def confidence_interval(values):
     return mean - margin, mean + margin
 
 
-# Holm correction for multiple comparisons
 def holm_correction(p_values):
 
     p_values = np.asarray(p_values)
@@ -177,7 +171,6 @@ def holm_correction(p_values):
     return adjusted
 
 
-# Statistical comparisons
 summary = []
 raw_p_values = []
 
@@ -185,7 +178,6 @@ for condition in CONDITIONS[1:]:
 
     values = seed_results[condition]
 
-    # Paired accuracy improvements
     gains = values - baseline
 
     mean_gain = gains.mean()
@@ -193,7 +185,6 @@ for condition in CONDITIONS[1:]:
 
     lower, upper = confidence_interval(gains)
 
-    # Relative reduction in classification error
     baseline_error = 100 - baseline_mean
     model_error = 100 - values.mean()
 
@@ -202,7 +193,6 @@ for condition in CONDITIONS[1:]:
         / baseline_error
     ) * 100
 
-    # Paired t-test across the configured training seeds.
     test = stats.ttest_rel(values, baseline)
 
     raw_p_values.append(float(test.pvalue))
@@ -221,7 +211,6 @@ for condition in CONDITIONS[1:]:
     })
 
 
-# Adjust p-values across all augmented conditions.
 adjusted_p_values = holm_correction(raw_p_values)
 
 for row, adjusted in zip(
@@ -236,7 +225,6 @@ for row, adjusted in zip(
     )
 
 
-# Save statistical summary
 with open(
     TABLES_DIR / "statistical_summary.csv",
     "w",
@@ -252,7 +240,6 @@ with open(
     writer.writerows(summary)
 
 
-# Figure 1: Individual seed accuracy
 fig, ax = plt.subplots(figsize=(11, 6))
 
 x = np.arange(len(CONDITIONS))
@@ -301,7 +288,6 @@ fig.savefig(
 plt.close(fig)
 
 
-# Figure 2: Accuracy gains with confidence intervals
 gains = np.array([
     row["mean_gain_pp"]
     for row in summary
@@ -358,7 +344,6 @@ fig.savefig(
 plt.close(fig)
 
 
-# Figure 3: Relative classification error reduction
 error_reductions = [
     row["relative_error_reduction"]
     for row in summary
@@ -399,7 +384,6 @@ fig.savefig(
 plt.close(fig)
 
 
-# Display final results
 print("\nStatistical Robustness Analysis")
 print("=" * 105)
 

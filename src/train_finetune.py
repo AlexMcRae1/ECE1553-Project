@@ -1,31 +1,13 @@
-"""Fine-tune an ImageNet-pretrained ResNet-18 under the five training conditions.
+"""Fine-tune an ImageNet-pretrained ResNet-18 on CIFAR-10 under each training condition.
 
-Professor's feedback: start from the ResNet-18 already trained on ImageNet
-and fine-tune it, instead of training from scratch, and compare.
+Uses the Phase 2 recipe (crop + flip, condition augmentation with p=0.5, Adam,
+cosine schedule, final model kept, seeds 0-2) with lr 1e-4 and 15 epochs.
+Images are upsampled to 128x128 inside the model. --scratch trains the same
+architecture from random weights.
 
-Same setup as train_phase2.py wherever possible, so the two are comparable:
-  - same data split (seed 0), same five fixed test sets (seed 42)
-  - same augmentations: crop + flip for all, plus the condition's own
-    augmentation with p=0.5, all applied to the 32x32 images
-  - Adam, batch size 128, dropout 0.3, cosine schedule, no early stopping,
-    final model kept, seeds 0, 1, 2
-Differences, which are standard for fine-tuning:
-  - the model is torchvision's ResNet-18 with its ImageNet weights, fed
-    images upsampled to 128x128 inside the model (models.PretrainedResNet)
-  - lower learning rate (1e-4) and fewer epochs (15) by default
-With --scratch the same upsampled architecture is trained from random
-weights: a control that separates "pretrained weights" from "different
-architecture/input size".
-
-Writes only into a NEW folder finetune_results/<timestamp>/ (or under
---out-root, or the folder given with --resume).
-Checkpoints have the same format as Phase 2, so evaluate_cifar10c.py works
-on the folder unchanged.
-
-Usage (from the project root, on the GPU machine):
-  python src/train_finetune.py --smoke           # 1 run, 1 epoch: quick check
-  python src/train_finetune.py                   # 5 conditions x 3 seeds
-  python src/train_finetune.py --out-root /finetune_results  # outside /workspace
+Usage (from the project root):
+  python src/train_finetune.py --smoke
+  python src/train_finetune.py --out-root /finetune_results
   python src/train_finetune.py --resume finetune_results/<timestamp>
 """
 import argparse
@@ -43,10 +25,10 @@ from torch.utils.data import DataLoader
 SRC = Path(__file__).resolve().parent
 sys.path.insert(0, str(SRC))
 
-import models  # noqa: E402
-import setup_data  # noqa: E402
-from evaluate_models import create_test_loaders, evaluate  # noqa: E402
-from train_phase2 import (ALL_CONDITIONS, CONDITIONS,  # noqa: E402
+import models
+import setup_data
+from evaluate_models import create_test_loaders, evaluate
+from train_phase2 import (ALL_CONDITIONS, CONDITIONS,
                           EVAL_TRANSFORM, TEST_COLUMNS,
                           build_train_transforms, set_seed)
 

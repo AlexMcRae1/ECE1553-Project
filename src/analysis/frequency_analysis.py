@@ -1,38 +1,16 @@
-"""Frequency analysis: why each augmentation helps on some corruptions and
-hurts on others (after Yin et al. 2019, "A Fourier perspective on model
-robustness").
+"""Frequency analysis of corruptions and models, following Yin et al. (2019).
 
-Three parts, each saving a figure and a CSV into --out:
+A. Share of each CIFAR-10-C corruption's change in low, mid and high spatial
+   frequencies.
+B. Fourier heat maps: each model's error under single Fourier-basis
+   perturbations (L2 norm --eps).
+C. Each model's per-corruption gain over the baseline against the
+   corruption's high-frequency share.
 
-A. What each CIFAR-10-C corruption changes (no models needed).
-   For every corruption (default: severity 3), the difference between the
-   corrupted and clean image is moved into the 2D Fourier domain, and its
-   energy is split into low / mid / high spatial-frequency bands (thirds of
-   the Nyquist radius). Noise-like corruptions should put most energy at
-   high frequency, fog and contrast at low frequency.
-     -> corruption_frequency_bands.csv, fig_corruption_frequency.png
-
-B. Which frequencies each model is sensitive to (Fourier heat map).
-   Each test image gets one Fourier basis pattern U(i,j) added, with L2 norm
-   --eps in [0,1] pixel space and a random sign per colour channel; the
-   model's error rate is recorded for every frequency (i,j) in -15..15.
-   Centre of each map = low frequency, edges = high frequency.
-     -> fourier_heatmap_error.csv, fourier_band_error.csv,
-        fig_fourier_heatmaps.png
-
-C. Does a corruption's frequency content predict each model's gain?
-   Gain per corruption (from cifar10c_accuracy.csv, mean over seeds and
-   severities, minus the baseline) against the corruption's high-frequency
-   share from part A, with the Spearman correlation per model.
-     -> gain_vs_frequency.csv, fig_gain_vs_frequency.png
-
-Run from the project root on the GPU machine (part A also runs on a CPU):
-  python src/analysis/frequency_analysis.py \
-      --run-dir phase2_results/20261214_011948
-  # add the fine-tuned models to the heat maps:
-  python src/analysis/frequency_analysis.py \
-      --run-dir phase2_results/20261214_011948 \
-      --extra-run-dir /finetune_results/<timestamp>
+Usage (from the project root):
+  python src/analysis/frequency_analysis.py --run-dir phase2_results/<timestamp>
+  python src/analysis/frequency_analysis.py --run-dir phase2_results/<timestamp> \\
+      --extra-run-dir finetune_results/<timestamp>
 """
 import argparse
 import csv
@@ -41,21 +19,21 @@ from pathlib import Path
 
 import matplotlib
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-import torch  # noqa: E402
-from scipy.stats import spearmanr  # noqa: E402
-from torchvision import datasets  # noqa: E402
+import matplotlib.pyplot as plt
+import numpy as np
+import torch
+from scipy.stats import spearmanr
+from torchvision import datasets
 
 SRC = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SRC))
-from models import model_from_checkpoint  # noqa: E402
+from models import model_from_checkpoint
 
 CONDITIONS = ["baseline", "noise", "blur", "brightness", "compression"]
 LABELS = {"baseline": "Baseline", "noise": "Gaussian noise",
           "blur": "Gaussian blur", "brightness": "Bright./contrast",
           "compression": "JPEG"}
-FAMILY = {  # CIFAR-10-C's own grouping, plus its 4 extra corruptions
+FAMILY = {
     "gaussian_noise": "Noise", "shot_noise": "Noise",
     "impulse_noise": "Noise", "speckle_noise": "Noise",
     "defocus_blur": "Blur", "glass_blur": "Blur", "motion_blur": "Blur",
@@ -67,11 +45,10 @@ FAMILY = {  # CIFAR-10-C's own grouping, plus its 4 extra corruptions
     "saturate": "Digital"}
 FAMILY_COLOR = {"Noise": "#D55E00", "Blur": "#0072B2",
                 "Weather": "#009E73", "Digital": "#7F7F7F"}
-# The 5 corruptions that one of our training augmentations directly covers
 SEEN = {"gaussian_noise", "gaussian_blur", "brightness", "contrast",
         "jpeg_compression"}
-N = 32                     # image size
-NYQUIST = N // 2           # 16
+N = 32
+NYQUIST = N // 2
 BANDS = {"low": (0, NYQUIST / 3), "mid": (NYQUIST / 3, 2 * NYQUIST / 3),
          "high": (2 * NYQUIST / 3, np.inf)}
 
@@ -83,12 +60,11 @@ plt.rcParams.update({"font.size": 9, "axes.titlesize": 9,
 
 
 def radius_grid():
-    f = np.fft.fftfreq(N) * N          # 0, 1, ..., 15, -16, ..., -1
+    f = np.fft.fftfreq(N) * N
     u, v = np.meshgrid(f, f, indexing="ij")
     return np.sqrt(u ** 2 + v ** 2)
 
 
-# ---------------------------------------------------------------- part A
 def corruption_spectra(clean, c10c_dir, severity):
     """clean: (n, 32, 32, 3) uint8. Returns {corruption: {band: share}}."""
     n = len(clean)
@@ -100,9 +76,9 @@ def corruption_spectra(clean, c10c_dir, severity):
             continue
         imgs = np.load(f, mmap_mode="r")
         block = imgs[(severity - 1) * n: severity * n].astype(np.float32) / 255
-        diff = block - clean_f                                # (n, 32, 32, 3)
-        power = np.abs(np.fft.fft2(diff, axes=(1, 2))) ** 2   # per channel
-        power = power.mean(axis=(0, 3))                       # (32, 32)
+        diff = block - clean_f
+        power = np.abs(np.fft.fft2(diff, axes=(1, 2))) ** 2
+        power = power.mean(axis=(0, 3))
         total = max(power.sum(), 1e-12)
         out[f.stem] = {b: float(power[(r >= lo) & (r < hi)].sum() / total)
                        for b, (lo, hi) in BANDS.items()}
@@ -138,7 +114,6 @@ def plot_corruption_spectra(spec, path):
     plt.close(fig)
 
 
-# ---------------------------------------------------------------- part B
 def fourier_basis(i, j):
     """Real, unit-L2 32x32 image of spatial frequency (i, j)."""
     spec = np.zeros((N, N), dtype=np.complex64)
@@ -151,13 +126,13 @@ def fourier_basis(i, j):
 @torch.inference_mode()
 def fourier_heatmap(model, images, labels, eps, device, batch):
     """images: (n, 3, 32, 32) float in [0, 1] on device -> (31, 31) error %."""
-    k = NYQUIST - 1                                    # 15
+    k = NYQUIST - 1
     heat = np.full((2 * k + 1, 2 * k + 1), np.nan)
     gen = torch.Generator(device="cpu").manual_seed(0)
     for i in range(-k, k + 1):
         for j in range(-k, k + 1):
             if not np.isnan(heat[i + k, j + k]):
-                continue                       # filled by symmetry already
+                continue
             basis = torch.from_numpy(fourier_basis(i, j)).float().to(device)
             wrong = 0
             for s in range(0, len(images), batch):
@@ -173,7 +148,7 @@ def fourier_heatmap(model, images, labels, eps, device, batch):
                 wrong += (pred != labels[s:s + batch]).sum().item()
             err = 100 * wrong / len(images)
             heat[i + k, j + k] = err
-            heat[-i + k, -j + k] = err         # U(i,j) == U(-i,-j)
+            heat[-i + k, -j + k] = err
     return heat
 
 
@@ -211,7 +186,6 @@ def plot_heatmaps(heats, path):
     plt.close(fig)
 
 
-# ---------------------------------------------------------------- part C
 def gains_per_corruption(acc_csv):
     """Mean accuracy over seeds and severities, phase2 rows only."""
     acc = {}
@@ -304,10 +278,9 @@ def main():
     run_dir = Path(args.run_dir)
 
     test = datasets.CIFAR10(root=args.cifar_root, train=False, download=True)
-    clean = np.asarray(test.data)                     # (10000, 32, 32, 3)
+    clean = np.asarray(test.data)
     labels = np.asarray(test.targets)
 
-    # A
     print("Part A: frequency content of each corruption")
     spec = corruption_spectra(clean, Path(args.c10c_dir), args.severity)
     write_csv(out / "corruption_frequency_bands.csv",
@@ -316,7 +289,6 @@ def main():
                for k, d in sorted(spec.items(), key=lambda kv: kv[1]["high"])])
     plot_corruption_spectra(spec, out / "fig_corruption_frequency.png")
 
-    # B
     if not args.skip_heatmaps:
         print("Part B: Fourier heat maps")
         rng = np.random.default_rng(0)
@@ -358,7 +330,6 @@ def main():
             write_csv(out / "fourier_heatmap_error.csv", heat_rows)
             plot_heatmaps(heats, out / "fig_fourier_heatmaps.png")
 
-    # C
     acc_csv = run_dir / "cifar10c_accuracy.csv"
     if acc_csv.exists():
         print("Part C: gain against high-frequency share")

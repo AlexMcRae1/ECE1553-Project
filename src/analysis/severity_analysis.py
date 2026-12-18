@@ -20,7 +20,6 @@ TABLES_DIR = CONTEXT.tables_dir
 SEVERITIES = [1, 2, 3, 4, 5]
 
 
-# Unseen corruption families
 FAMILIES = {
     "Noise": [
         "shot_noise",
@@ -59,7 +58,6 @@ rows = [
 ]
 
 
-# Index results
 results = {}
 
 for row in rows:
@@ -77,7 +75,6 @@ for row in rows:
     results[key] = float(row["accuracy"])
 
 
-# Validate unseen corruption coverage
 expected = {
     (condition, seed, corruption, severity)
     for condition in CONDITIONS
@@ -92,7 +89,6 @@ if missing:
     raise ValueError(f"Missing results: {missing}")
 
 
-# Calculate accuracy by seed and severity
 def severity_values(condition, corruptions):
 
     return np.array([
@@ -109,7 +105,6 @@ def severity_values(condition, corruptions):
     ])
 
 
-# Overall unseen severity statistics
 severity_means = []
 severity_stds = []
 summary = []
@@ -124,7 +119,6 @@ for condition in CONDITIONS:
     severity_means.append(means)
     severity_stds.append(stds)
 
-    # Accuracy reduction from severity 1 to 5
     drops = values[:, 0] - values[:, -1]
 
     summary.append([
@@ -141,7 +135,6 @@ severity_means = np.array(severity_means)
 severity_stds = np.array(severity_stds)
 
 
-# Save severity accuracy table
 with open(
     TABLES_DIR / "severity_accuracy.csv",
     "w",
@@ -172,7 +165,6 @@ with open(
             ])
 
 
-# Save severity robustness summary
 with open(
     TABLES_DIR / "severity_robustness_summary.csv",
     "w",
@@ -193,7 +185,6 @@ with open(
     writer.writerows(summary)
 
 
-# Calculate corruption-family severity statistics
 family_results = {}
 
 for family, corruptions in FAMILIES.items():
@@ -211,7 +202,6 @@ for family, corruptions in FAMILIES.items():
         )
 
 
-# Save corruption-family severity table
 with open(
     TABLES_DIR / "family_severity_accuracy.csv",
     "w",
@@ -247,7 +237,6 @@ with open(
                 ])
 
 
-# Figure 1: Overall unseen corruption severity
 fig, ax = plt.subplots(figsize=(10, 6))
 
 for i, label in enumerate(LABELS):
@@ -285,7 +274,6 @@ fig.savefig(
 plt.close(fig)
 
 
-# Figure 2: Severity analysis by corruption family
 fig, axes = plt.subplots(
     2, 2,
     figsize=(14, 10),
@@ -343,7 +331,6 @@ fig.savefig(
 plt.close(fig)
 
 
-# Figure 3: Performance at maximum severity
 fig, ax = plt.subplots(figsize=(14, 7))
 
 bars = ax.bar(
@@ -376,7 +363,6 @@ fig.savefig(
 plt.close(fig)
 
 
-# Figure 4: Accuracy degradation
 fig, ax = plt.subplots(figsize=(11, 6))
 
 drops = [row[3] for row in summary]
@@ -411,7 +397,6 @@ fig.savefig(
 plt.close(fig)
 
 
-# Display results
 print("\nCorruption Severity Analysis")
 print("=" * 85)
 
@@ -440,7 +425,6 @@ for label, row in zip(LABELS, summary):
 print("=" * 85)
 
 
-# Identify strongest models
 best_severe = np.argmax(severity_means[:, -1])
 smallest_drop = np.argmin(drops)
 

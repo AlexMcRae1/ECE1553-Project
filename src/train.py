@@ -56,7 +56,6 @@ def train_resnet(model, train_loader, val_loader, loss_fn, *,
     stale_epochs = 0
     best_epoch = 0
 
-    # Evaluate model before training
     train_loss_hist.append(evaluate_resnet(model, train_loader, loss_fn, device))
     val_loss_hist.append(evaluate_resnet(model, val_loader, loss_fn, device))
     best_val_loss = val_loss_hist[0]

@@ -14,7 +14,6 @@ from augmentations import (
     JPEGCompression
 )
 
-# Configuration
 ROOT = "/workspace/datasets/cifar10"
 
 RESULTS_DIR = Path(
@@ -43,7 +42,6 @@ normalize = transforms.Normalize(
 
 to_tensor = transforms.ToTensor()
 
-# Define test transformations
 test_transforms = {
     "baseline": transforms.Compose([
         to_tensor,
@@ -166,12 +164,10 @@ def main():
 
     print(f"Using device: {DEVICE}")
 
-    # Generate test datasets only once
     loaders = create_test_loaders()
 
     results = []
 
-    # Evaluate every model on every test dataset
     for train_aug in AUGMENTATIONS:
 
         print(f"\nLoading {train_aug} model...")
@@ -199,7 +195,6 @@ def main():
 
         del model
 
-    # Save final accuracy matrix
     output_path = RESULTS_DIR / "accuracy_matrix.csv"
 
     with open(output_path, "w", newline="") as file:

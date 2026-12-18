@@ -1,4 +1,3 @@
-# This file is just used to download the CIFAR-10 dataset and save it to the specified root directory.
 from torchvision.datasets import CIFAR10
 
 root = "/workspace/datasets/cifar10"

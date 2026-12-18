@@ -20,7 +20,6 @@ FIGURES_DIR = CONTEXT.figures_dir
 TABLES_DIR = CONTEXT.tables_dir
 
 
-# Test conditions
 TEST_COLUMNS = [
     "test_clean",
     "test_noise",
@@ -41,7 +40,6 @@ TEST_LABELS = [
 rows = read_result_rows(CONTEXT, "runs.csv")
 
 
-# Calculate mean and standard deviation across seeds
 mean_matrix = []
 std_matrix = []
 summary = []
@@ -71,7 +69,6 @@ for condition in CONDITIONS:
     mean_matrix.append(means)
     std_matrix.append(stds)
 
-    # Average accuracy across four corrupted test sets
     corrupted_per_seed = values[:, 1:].mean(axis=1)
 
     summary.append([
@@ -88,11 +85,9 @@ mean_matrix = np.array(mean_matrix)
 std_matrix = np.array(std_matrix)
 
 
-# Improvement relative to baseline in percentage points
 improvement_matrix = mean_matrix - mean_matrix[0]
 
 
-# Save matrices as CSV files
 def save_matrix(filename, matrix):
 
     with open(TABLES_DIR / filename, "w", newline="") as file:
@@ -114,7 +109,6 @@ save_matrix("std_matrix.csv", std_matrix)
 save_matrix("improvement_matrix.csv", improvement_matrix)
 
 
-# Save robustness summary
 with open(
     TABLES_DIR / "robustness_summary.csv",
     "w",
@@ -135,7 +129,6 @@ with open(
     writer.writerows(summary)
 
 
-# Figure 1: Accuracy heatmap
 fig, ax = plt.subplots(
     figsize=(10, max(6, 0.7 * len(CONDITIONS)))
 )
@@ -187,7 +180,6 @@ fig.savefig(
 plt.close(fig)
 
 
-# Figure 2: Improvement over baseline heatmap
 fig, ax = plt.subplots(
     figsize=(10, max(6, 0.7 * len(CONDITIONS)))
 )
@@ -250,7 +242,6 @@ fig.savefig(
 plt.close(fig)
 
 
-# Figure 3: Clean versus corrupted accuracy
 clean_means = [row[1] for row in summary]
 clean_stds = [row[2] for row in summary]
 
@@ -314,7 +305,6 @@ fig.savefig(
 plt.close(fig)
 
 
-# Display results
 print("\nCross-Corruption Analysis")
 print("=" * 75)
 

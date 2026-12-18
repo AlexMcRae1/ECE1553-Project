@@ -29,7 +29,6 @@ METRICS = [
 ]
 
 
-# Load all training histories
 histories = {}
 
 for condition in CONDITIONS:
@@ -50,7 +49,6 @@ for condition in CONDITIONS:
             for row in history
         ]
 
-        # Ensure each history covers the configured training duration.
         if epochs != EPOCHS.tolist():
             raise ValueError(
                 f"Unexpected epochs in {filename}"
@@ -70,7 +68,6 @@ for condition in CONDITIONS:
                     f"Invalid {metric} in {filename}"
                 )
 
-            # Convert validation accuracy to percentage
             if metric == "val_acc":
 
                 if np.any(
@@ -87,8 +84,6 @@ for condition in CONDITIONS:
         histories[(condition, seed)] = metrics
 
 
-# Calculate mean and standard deviation
-# across the configured training seeds
 aggregated = {}
 
 for condition in CONDITIONS:
@@ -106,7 +101,6 @@ for condition in CONDITIONS:
         )
 
 
-# Save epoch-level statistics
 with open(
     TABLES_DIR / "training_epoch_statistics.csv",
     "w",
@@ -160,7 +154,6 @@ with open(
             ])
 
 
-# Function to generate training curves
 def plot_metric(
     metric,
     ylabel,
@@ -185,7 +178,6 @@ def plot_metric(
             label=label
         )
 
-        # Shaded area represents one standard deviation
         ax.fill_between(
             EPOCHS,
             means - stds,
@@ -212,7 +204,6 @@ def plot_metric(
     plt.close(fig)
 
 
-# Figure 1: Training loss
 plot_metric(
     "train_loss",
     "Training Loss",
@@ -221,7 +212,6 @@ plot_metric(
 )
 
 
-# Figure 2: Validation loss
 plot_metric(
     "val_loss",
     "Validation Loss",
@@ -230,7 +220,6 @@ plot_metric(
 )
 
 
-# Figure 3: Validation accuracy
 plot_metric(
     "val_acc",
     "Validation Accuracy (%)",
@@ -239,7 +228,6 @@ plot_metric(
 )
 
 
-# Figure 4: Training versus validation loss
 columns = 3
 rows = (len(CONDITIONS) + columns - 1) // columns
 fig, axes = plt.subplots(
@@ -316,7 +304,6 @@ fig.savefig(
 plt.close(fig)
 
 
-# Calculate convergence statistics
 summary = []
 
 for condition in CONDITIONS:
@@ -336,7 +323,6 @@ for condition in CONDITIONS:
     best_accuracy_index = np.argmax(acc_mean)
     best_loss_index = np.argmin(val_mean)
 
-    # First epoch reaching 85% mean validation accuracy
     reached = np.where(acc_mean >= 85)[0]
 
     epoch_85 = (
@@ -370,7 +356,6 @@ for condition in CONDITIONS:
     })
 
 
-# Save convergence summary
 with open(
     TABLES_DIR / "training_convergence_summary.csv",
     "w",
@@ -386,7 +371,6 @@ with open(
     writer.writerows(summary)
 
 
-# Figure 5: Final validation accuracy
 fig, ax = plt.subplots(figsize=(14, 7))
 
 bars = ax.bar(
@@ -429,7 +413,6 @@ fig.savefig(
 plt.close(fig)
 
 
-# Display final results
 print("\nTraining Performance Analysis")
 print("=" * 110)
 

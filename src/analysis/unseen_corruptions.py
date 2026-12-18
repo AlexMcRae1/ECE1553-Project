@@ -19,7 +19,6 @@ FIGURES_DIR = CONTEXT.figures_dir
 TABLES_DIR = CONTEXT.tables_dir
 
 
-# Corruptions corresponding to training augmentations
 SEEN = [
     "gaussian_noise",
     "gaussian_blur",
@@ -29,7 +28,6 @@ SEEN = [
 ]
 
 
-# Unseen corruption families
 FAMILIES = {
     "Noise": [
         "shot_noise",
@@ -70,7 +68,6 @@ rows = [
 ]
 
 
-# Index accuracy values
 results = {}
 
 for row in rows:
@@ -88,7 +85,6 @@ for row in rows:
     results[key] = float(row["accuracy"])
 
 
-# Validate experimental coverage
 expected = {
     (condition, seed, corruption, severity)
     for condition in CONDITIONS
@@ -104,7 +100,6 @@ if set(results) != expected:
     )
 
 
-# Calculate average accuracy for each seed
 def seed_averages(condition, corruptions):
 
     return np.array([
@@ -117,7 +112,6 @@ def seed_averages(condition, corruptions):
     ])
 
 
-# Calculate summary statistics
 summary = []
 
 baseline_mean = seed_averages(
@@ -145,7 +139,6 @@ for condition in CONDITIONS:
     ])
 
 
-# Save summary table
 with open(
     TABLES_DIR / "unseen_corruption_summary.csv",
     "w",
@@ -168,7 +161,6 @@ with open(
     writer.writerows(summary)
 
 
-# Calculate individual corruption accuracies
 corruption_matrix = np.array([
     [
         seed_averages(condition, [corruption]).mean()
@@ -178,7 +170,6 @@ corruption_matrix = np.array([
 ])
 
 
-# Save individual corruption results
 with open(
     TABLES_DIR / "unseen_corruption_matrix.csv",
     "w",
@@ -195,7 +186,6 @@ with open(
         writer.writerow([condition] + list(row))
 
 
-# Calculate corruption-family statistics
 family_means = []
 family_stds = []
 
@@ -218,7 +208,6 @@ family_means = np.array(family_means)
 family_stds = np.array(family_stds)
 
 
-# Save family statistics
 with open(
     TABLES_DIR / "corruption_family_summary.csv",
     "w",
@@ -246,7 +235,6 @@ with open(
             ])
 
 
-# Figure 1: Average unseen corruption accuracy
 means = [row[3] for row in summary]
 stds = [row[4] for row in summary]
 
@@ -289,7 +277,6 @@ fig.savefig(
 plt.close(fig)
 
 
-# Figure 2: Seen versus unseen corruption accuracy
 x = np.arange(len(CONDITIONS))
 width = 0.35
 
@@ -337,7 +324,6 @@ fig.savefig(
 plt.close(fig)
 
 
-# Figure 3: Individual unseen corruption heatmap
 fig, ax = plt.subplots(figsize=(17, 6))
 
 image = ax.imshow(
@@ -393,7 +379,6 @@ fig.savefig(
 plt.close(fig)
 
 
-# Figure 4: Corruption-family comparison
 x = np.arange(len(FAMILIES))
 width = 0.8 / len(CONDITIONS)
 
@@ -434,7 +419,6 @@ fig.savefig(
 plt.close(fig)
 
 
-# Display final results
 print("\nUnseen Corruption Analysis")
 print("=" * 85)
 

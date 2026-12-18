@@ -1,4 +1,3 @@
-# Contains logic for all the augmentations that will be used
 
 import torch
 import random
@@ -13,7 +12,7 @@ class GaussianNoise:
     def __call__(self, img):
         noise = torch.randn(img.size()) * self.std
         noisy_img = img + noise
-        return torch.clamp(noisy_img, 0.0, 1.0)  # Ensure pixel values are in [0, 1]
+        return torch.clamp(noisy_img, 0.0, 1.0)
 
 class GaussianBlur:
     def __init__(self, kernel_size=3, sigma=(0.1, 2.0)):

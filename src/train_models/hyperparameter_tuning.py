@@ -1,4 +1,3 @@
-# Hyperparameter tuning of ResNet-18 models from scratch
 
 if __package__:
     from .. import models, setup_data, train, augmentations
@@ -27,9 +26,6 @@ from torchvision import transforms
 
 
 def main():
-    # ---------------------------------------------------------
-    # Execution arguments
-    # ---------------------------------------------------------
 
     parser = argparse.ArgumentParser()
 
@@ -45,10 +41,6 @@ def main():
         parser.error('--num-workers must be non-negative')
 
 
-    # ---------------------------------------------------------
-    # Device and output directory
-    # ---------------------------------------------------------
-
     device = torch.device(
         'cuda' if torch.cuda.is_available() else 'cpu'
     )
@@ -56,7 +48,6 @@ def main():
     if device.type != 'cuda':
         raise RuntimeError("CUDA GPU is not available.")
 
-    # Optimize for the RTX 5070 Ti and the 13.44-CPU container quota.
     torch.backends.cudnn.benchmark = True
     torch.set_float32_matmul_precision('high')
     torch.set_num_threads(1)
@@ -77,10 +68,6 @@ def main():
 
     results_dir.mkdir(parents=True)
 
-
-    # ---------------------------------------------------------
-    # Define data transformations
-    # ---------------------------------------------------------
 
     normalize = transforms.Normalize(
         (0.5, 0.5, 0.5),
@@ -137,10 +124,6 @@ def main():
     }
 
 
-    # ---------------------------------------------------------
-    # Define hyperparameter grid
-    # ---------------------------------------------------------
-
     learning_rates = [1e-4, 1e-3]
     scheduler_types = [None, 'step', 'cosine']
     batch_sizes = [64, 128]
@@ -150,10 +133,6 @@ def main():
     patience = 5
     seed = 0
 
-
-    # ---------------------------------------------------------
-    # Configure execution mode
-    # ---------------------------------------------------------
 
     if args.mode == 'smoke':
 
@@ -197,10 +176,6 @@ def main():
     print(f"Results directory: {results_dir}")
 
 
-    # ---------------------------------------------------------
-    # Calculate classification accuracy
-    # ---------------------------------------------------------
-
     @torch.no_grad()
     def evaluate_accuracy(model, loader, device):
 
@@ -224,10 +199,6 @@ def main():
 
         return correct.item() / total
 
-
-    # ---------------------------------------------------------
-    # Hyperparameter grid search
-    # ---------------------------------------------------------
 
     completed_trials = 0
 
@@ -256,7 +227,6 @@ def main():
 
         file.flush()
 
-        # Train models for each augmentation type
         for augmentation, transform in augmentation_types.items():
 
             print("\n" + "=" * 60)
@@ -268,7 +238,6 @@ def main():
 
             best_val_loss = float('inf')
 
-            # Create the same dataset split for each augmentation
             train_set, val_set, test_set = (
                 setup_data.split_CIFAR_data(
                     seed=seed,
@@ -278,7 +247,6 @@ def main():
                 )
             )
 
-            # Try every hyperparameter combination
             for trial, (lr, scheduler, batch_size, dropout) in enumerate(
                 grid, start=1
             ):
@@ -293,7 +261,6 @@ def main():
                 print(f"Dropout: {dropout}")
                 print("-" * 60)
 
-                # Reset random seeds before each trial
                 random.seed(seed)
                 np.random.seed(seed)
                 torch.manual_seed(seed)
@@ -301,7 +268,6 @@ def main():
                 if torch.cuda.is_available():
                     torch.cuda.manual_seed_all(seed)
 
-                # Create data loaders
                 train_loader, val_loader, test_loader = (
                     setup_data.make_data_loaders(
                         train_set,
@@ -312,13 +278,10 @@ def main():
                     )
                 )
 
-                # Create a completely new model
-                # No pretrained weights or checkpoints are loaded
                 model = models.create_resnet(
                     dropout=dropout
                 ).to(device)
 
-                # Train model from scratch
                 train_dict = train.train_resnet(
                     model,
                     train_loader,
@@ -332,7 +295,6 @@ def main():
                     scheduler_type=scheduler
                 )
 
-                # Calculate accuracy of restored best checkpoint
                 val_accuracy = evaluate_accuracy(
                     train_dict['model'],
                     val_loader,
@@ -344,7 +306,6 @@ def main():
                     f"{val_accuracy * 100:.2f}%"
                 )
 
-                # Record hyperparameters and validation accuracy
                 train_dict['hyperparameters'] = {
                     'augmentation': augmentation,
                     'learning_rate': lr,
@@ -360,7 +321,6 @@ def main():
 
                 train_dict['val_accuracy'] = val_accuracy
 
-                # Save checkpoint for this trial
                 trial_path = model_dir / f'trial_{trial}.pt'
 
                 train.save_resnet_model(
@@ -368,7 +328,6 @@ def main():
                     trial_path
                 )
 
-                # Record results in CSV
                 writer.writerow([
                     augmentation,
                     trial,
@@ -386,7 +345,6 @@ def main():
 
                 file.flush()
 
-                # Select best model based on validation loss
                 if train_dict['best_val_loss'] < best_val_loss:
 
                     best_val_loss = train_dict['best_val_loss']
@@ -403,7 +361,6 @@ def main():
 
                 completed_trials += 1
 
-                # Release model references before next trial
                 del train_dict
                 del model
                 del train_loader

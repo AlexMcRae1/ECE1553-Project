@@ -1,4 +1,3 @@
-# Create and train a baseline ResNet model on CIFAR10 dataset with no data augmentation. This is a simple baseline to compare against more complex models and training strategies.
 
 if __package__:
     from .. import models, setup_data, train
@@ -29,7 +28,6 @@ lr = 1e-5
 train_dict = train.train_resnet(model, train_loader, val_loader, loss_fn=loss_fn, device=device, max_epochs=40, patience=5, min_delta=1e-4, lr=lr)
 
 
-# Create train and validation loss plots
 plt.plot(train_dict['history']['train'], label='Train Loss')
 plt.plot(train_dict['history']['val'], label='Validation Loss')
 plt.xlabel('Epochs')

@@ -2,11 +2,9 @@ import torch
 import torch.nn as nn
 from torchvision import models
 
-# Create a lightly modified version of ResNet 18 for use in project
 def create_resnet(dropout=0.0):
   model = models.resnet18(weights=None)
 
-  # Modify first convolution for 32x32 images
   model.conv1 = nn.Conv2d(
       3, 64,
       kernel_size=3,
@@ -15,8 +13,6 @@ def create_resnet(dropout=0.0):
       bias=False
   )
 
-  # Remove the initial max pooling layer
-  # We do this to avoid removing spatial dimensions immediately
   model.maxpool = nn.Identity()
 
   if dropout > 0:
@@ -30,22 +26,15 @@ def create_resnet(dropout=0.0):
   return model
 
 
-# ImageNet statistics used by the pretrained torchvision weights
 IMAGENET_MEAN = (0.485, 0.456, 0.406)
 IMAGENET_STD = (0.229, 0.224, 0.225)
 
 
 class PretrainedResNet(nn.Module):
-  """ImageNet-pretrained ResNet-18, fine-tuned on 32x32 CIFAR-10 images.
+  """ImageNet-pretrained ResNet-18 for 32x32 inputs normalised with mean and std 0.5.
 
-  It takes images normalised the project's way ((x - 0.5) / 0.5), so the data
-  pipeline, our five test sets and the CIFAR-10-C evaluation are unchanged.
-  Inside, it re-normalises with ImageNet statistics and upsamples to
-  input_size, then runs the standard torchvision ResNet-18 with all its
-  pretrained weights (original 7x7 stem and max-pool kept). At 128 px the
-  feature maps entering layer1 are 32x32, as in our CIFAR ResNet-18, so the
-  cost per image is about the same. Corruptions are still applied at 32x32,
-  before the upsampling.
+  Re-normalises with ImageNet statistics and upsamples to input_size before the
+  standard torchvision ResNet-18.
   """
 
   def __init__(self, dropout=0.0, input_size=128, pretrained=True):
@@ -65,8 +54,8 @@ class PretrainedResNet(nn.Module):
         "std", torch.tensor(IMAGENET_STD).view(1, 3, 1, 1), persistent=False)
 
   def forward(self, x):
-    x = x * 0.5 + 0.5                       # back to [0, 1]
-    x = (x - self.mean) / self.std          # ImageNet normalisation
+    x = x * 0.5 + 0.5
+    x = (x - self.mean) / self.std
     if x.shape[-1] != self.input_size:
       x = nn.functional.interpolate(x, size=self.input_size,
                                     mode="bilinear", align_corners=False)
@@ -79,8 +68,7 @@ def create_pretrained_resnet(dropout=0.0, input_size=128, pretrained=True):
 
 
 def model_from_checkpoint(ckpt):
-  """Rebuild the right model (from scratch or pretrained) from a checkpoint
-  saved by train_phase2.py or train_finetune.py, and load its weights."""
+  """Rebuild a scratch or pretrained model from a checkpoint and load its weights."""
   hp = ckpt["summary"]["hyperparameters"]
   if "model" in hp and hp["model"] != "cifar_resnet18":
     model = create_pretrained_resnet(dropout=hp["dropout"],

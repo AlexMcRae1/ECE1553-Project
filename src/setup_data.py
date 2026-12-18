@@ -19,7 +19,6 @@ class TransformedDataset(Dataset):
     return len(self.dataset)
 
 
-# Splits CIFAR10 into train/validation sets and keeps the official test set.
 def split_CIFAR_data(
     seed=0,
     train_transform=None,
@@ -62,8 +61,6 @@ def split_CIFAR_data(
 
   return train, val, test
 
-
-# Puts the datasets into data loaders for efficient retrieval in training.
 
 def make_data_loaders(train, val, test, batch_size, num_workers=12):
 
