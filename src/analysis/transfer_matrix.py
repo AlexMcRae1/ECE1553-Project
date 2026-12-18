@@ -1,6 +1,5 @@
 
 import csv
-from pathlib import Path
 
 import numpy as np
 import matplotlib
@@ -9,37 +8,16 @@ matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt
 
-
-# Project paths
-ROOT = Path(__file__).resolve().parents[2]
-
-RESULTS_FILE = (
-    ROOT / "phase2_results" / "20261214_011948" / "runs.csv"
-)
-
-FIGURES_DIR = ROOT / "analysis_results" / "figures"
-TABLES_DIR = ROOT / "analysis_results" / "tables"
-
-FIGURES_DIR.mkdir(parents=True, exist_ok=True)
-TABLES_DIR.mkdir(parents=True, exist_ok=True)
+from analysis_common import create_context, read_result_rows
 
 
-# Training conditions
-CONDITIONS = [
-    "baseline",
-    "noise",
-    "blur",
-    "brightness",
-    "compression"
-]
-
-MODEL_LABELS = [
-    "Baseline",
-    "Gaussian Noise",
-    "Gaussian Blur",
-    "Brightness/Contrast",
-    "JPEG Compression"
-]
+CONTEXT = create_context(
+    "Compare clean and internally corrupted test accuracy.")
+CONDITIONS = CONTEXT.conditions
+MODEL_LABELS = CONTEXT.labels
+SEEDS = CONTEXT.seeds
+FIGURES_DIR = CONTEXT.figures_dir
+TABLES_DIR = CONTEXT.tables_dir
 
 
 # Test conditions
@@ -60,9 +38,7 @@ TEST_LABELS = [
 ]
 
 
-# Load experiment results
-with open(RESULTS_FILE, newline="") as file:
-    rows = list(csv.DictReader(file))
+rows = read_result_rows(CONTEXT, "runs.csv")
 
 
 # Calculate mean and standard deviation across seeds
@@ -79,7 +55,7 @@ for condition in CONDITIONS:
 
     seeds = sorted(int(row["seed"]) for row in selected)
 
-    if seeds != [0, 1, 2]:
+    if seeds != SEEDS:
         raise ValueError(
             f"Unexpected seeds for {condition}: {seeds}"
         )
@@ -160,7 +136,9 @@ with open(
 
 
 # Figure 1: Accuracy heatmap
-fig, ax = plt.subplots(figsize=(10, 6))
+fig, ax = plt.subplots(
+    figsize=(10, max(6, 0.7 * len(CONDITIONS)))
+)
 
 image = ax.imshow(
     mean_matrix,
@@ -210,7 +188,9 @@ plt.close(fig)
 
 
 # Figure 2: Improvement over baseline heatmap
-fig, ax = plt.subplots(figsize=(10, 6))
+fig, ax = plt.subplots(
+    figsize=(10, max(6, 0.7 * len(CONDITIONS)))
+)
 
 limit = max(
     abs(improvement_matrix.min()),
@@ -280,7 +260,7 @@ corrupted_stds = [row[4] for row in summary]
 x = np.arange(len(CONDITIONS))
 width = 0.35
 
-fig, ax = plt.subplots(figsize=(12, 6))
+fig, ax = plt.subplots(figsize=(14, 7))
 
 ax.bar(
     x - width / 2,
@@ -304,7 +284,7 @@ ax.set_xticks(x)
 
 ax.set_xticklabels(
     MODEL_LABELS,
-    rotation=15,
+    rotation=35,
     ha="right"
 )
 

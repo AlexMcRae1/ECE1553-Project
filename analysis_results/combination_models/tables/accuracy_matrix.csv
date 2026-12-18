@@ -1,0 +1,10 @@
+Training Condition,Clean,Noise,Blur,Brightness,JPEG
+Baseline,91.9233,26.16,64.3567,91.0633,74.99
+Gaussian Noise,90.88,86.83,76.47,89.6067,85.8067
+Gaussian Blur,91.5367,41.1967,90.35,90.6633,78.38
+Brightness/Contrast,91.93,26.4333,69.11,91.5467,75.8267
+JPEG Compression,90.0333,69.51,79.3067,89.0267,87.0533
+Noise + Blur,89.3333,86.05,87.98,88.41,85.0267
+Noise + Brightness/Contrast,90.7933,86.9867,78.2567,90.3133,85.6333
+JPEG + Blur,89.75,76.7933,88.14,88.7533,86.44
+JPEG + Brightness/Contrast,90.37,71.0867,80.3067,89.9233,87.37

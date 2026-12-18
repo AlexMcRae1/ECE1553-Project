@@ -1,6 +1,5 @@
 
 import csv
-from pathlib import Path
 
 import numpy as np
 import matplotlib
@@ -9,42 +8,15 @@ matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt
 
+from analysis_common import create_context, read_result_rows
 
-# Project paths
-ROOT = Path(__file__).resolve().parents[2]
-
-RESULTS_FILE = (
-    ROOT
-    / "phase2_results"
-    / "20261214_011948"
-    / "cifar10c_accuracy.csv"
-)
-
-FIGURES_DIR = ROOT / "analysis_results" / "figures"
-TABLES_DIR = ROOT / "analysis_results" / "tables"
-
-FIGURES_DIR.mkdir(parents=True, exist_ok=True)
-TABLES_DIR.mkdir(parents=True, exist_ok=True)
-
-
-# Training conditions
-CONDITIONS = [
-    "baseline",
-    "noise",
-    "blur",
-    "brightness",
-    "compression"
-]
-
-LABELS = [
-    "Baseline",
-    "Gaussian Noise",
-    "Gaussian Blur",
-    "Brightness/Contrast",
-    "JPEG Compression"
-]
-
-SEEDS = [0, 1, 2]
+CONTEXT = create_context(
+    "Analyze accuracy across corruption severity levels.")
+CONDITIONS = CONTEXT.conditions
+LABELS = CONTEXT.labels
+SEEDS = CONTEXT.seeds
+FIGURES_DIR = CONTEXT.figures_dir
+TABLES_DIR = CONTEXT.tables_dir
 SEVERITIES = [1, 2, 3, 4, 5]
 
 
@@ -81,13 +53,10 @@ UNSEEN = [
 ]
 
 
-# Load Phase 2 results
-with open(RESULTS_FILE, newline="") as file:
-
-    rows = [
-        row for row in csv.DictReader(file)
-        if row["phase"] == "phase2"
-    ]
+rows = [
+    row for row in read_result_rows(CONTEXT, "cifar10c_accuracy.csv")
+    if row["phase"] == "phase2"
+]
 
 
 # Index results
@@ -302,7 +271,7 @@ ax.set_title(
     "Model Robustness Across Unseen Corruption Severity"
 )
 
-ax.legend()
+ax.legend(ncol=3)
 ax.grid(alpha=0.3)
 
 fig.tight_layout()
@@ -375,7 +344,7 @@ plt.close(fig)
 
 
 # Figure 3: Performance at maximum severity
-fig, ax = plt.subplots(figsize=(11, 6))
+fig, ax = plt.subplots(figsize=(14, 7))
 
 bars = ax.bar(
     LABELS,
@@ -393,7 +362,7 @@ ax.set_title(
     "Model Performance at Maximum Corruption Severity"
 )
 
-ax.tick_params(axis="x", rotation=15)
+ax.tick_params(axis="x", rotation=35)
 ax.grid(axis="y", alpha=0.3)
 
 fig.tight_layout()
@@ -428,7 +397,7 @@ ax.set_title(
     "Accuracy Degradation from Severity 1 to Severity 5"
 )
 
-ax.tick_params(axis="x", rotation=15)
+ax.tick_params(axis="x", rotation=35)
 ax.grid(axis="y", alpha=0.3)
 
 fig.tight_layout()

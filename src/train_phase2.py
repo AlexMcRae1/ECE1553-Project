@@ -1,4 +1,4 @@
-"""Phase 2: controlled comparison of the five training augmentations.
+"""Phase 2: controlled comparison of CIFAR-10 training augmentations.
 
 Every condition uses the SAME training recipe (informed by the Phase 1 grid):
   - standard CIFAR augmentation for ALL conditions:
@@ -13,12 +13,14 @@ Every condition uses the SAME training recipe (informed by the Phase 1 grid):
 Each finished model is scored on the same five test sets as
 evaluate_models.py (seed 42, built once, identical for every model).
 
-Safety: writes only into a NEW folder phase2_results/<timestamp>/ (or the
-folder given with --resume). Never reads or changes Phase 1 checkpoints.
+Single-augmentation runs write into a NEW folder phase2_results/<timestamp>/.
+Combination runs write into combination_results/<timestamp>/. Both can resume
+from the folder given with --resume. Never reads or changes Phase 1 checkpoints.
 
 Usage (from the project root):
   python src/train_phase2.py --smoke        # 1 run, 2 epochs: quick check
   python src/train_phase2.py                # full: 5 conditions x 3 seeds
+  python src/train_phase2.py --combinations  # 4 combinations x 3 seeds
   python src/train_phase2.py --resume phase2_results/<timestamp>
 """
 import argparse
@@ -46,6 +48,11 @@ from evaluate_models import AUGMENTATIONS, create_test_loaders, evaluate  # noqa
 
 PROJECT_ROOT = SRC.parent
 CONDITIONS = ["baseline", "noise", "blur", "brightness", "compression"]
+COMBINATION_CONDITIONS = [
+    "noise_blur", "noise_brightness",
+    "compression_blur", "compression_brightness",
+]
+ALL_CONDITIONS = CONDITIONS + COMBINATION_CONDITIONS
 # Test-set names from evaluate_models.py; "baseline" there means clean images
 TEST_COLUMNS = {t: ("test_clean" if t == "baseline" else f"test_{t}")
                 for t in AUGMENTATIONS}
@@ -56,7 +63,7 @@ STANDARD = [transforms.RandomCrop(32, padding=4),
 
 
 def build_train_transforms():
-    """Crop/flip for everyone, then the condition's own augmentation."""
+    """Crop/flip for everyone, then each selected corruption with p=0.5."""
     tfs = {
         "baseline": transforms.Compose(
             [*STANDARD, transforms.ToTensor(), normalize]),
@@ -73,6 +80,26 @@ def build_train_transforms():
     for name, aug in pil_augs.items():
         tfs[name] = transforms.Compose(
             [*STANDARD, transforms.RandomApply([aug], p=0.5),
+             transforms.ToTensor(), normalize])
+
+    noise = augmentations.GaussianNoise(std=0.1)
+    for condition, pil_name in (
+            ("noise_blur", "blur"),
+            ("noise_brightness", "brightness")):
+        tfs[condition] = transforms.Compose(
+            [*STANDARD,
+             transforms.RandomApply([pil_augs[pil_name]], p=0.5),
+             transforms.ToTensor(),
+             transforms.RandomApply([noise], p=0.5),
+             normalize])
+
+    for condition, pil_names in (
+            ("compression_blur", ("compression", "blur")),
+            ("compression_brightness", ("compression", "brightness"))):
+        tfs[condition] = transforms.Compose(
+            [*STANDARD,
+             *(transforms.RandomApply([pil_augs[name]], p=0.5)
+               for name in pil_names),
              transforms.ToTensor(), normalize])
     return tfs
 
@@ -158,9 +185,11 @@ def main():
     p.add_argument("--smoke", action="store_true",
                    help="1 condition (noise), seed 0, 2 epochs")
     p.add_argument("--resume", type=str, default=None,
-                   help="existing phase2_results/<timestamp> folder")
-    p.add_argument("--conditions", nargs="+", default=CONDITIONS,
-                   choices=CONDITIONS)
+                   help="existing results folder")
+    p.add_argument("--combinations", action="store_true",
+                   help="train the four two-augmentation combinations")
+    p.add_argument("--conditions", nargs="+", default=None,
+                   choices=ALL_CONDITIONS)
     p.add_argument("--seeds", nargs="+", type=int, default=[0, 1, 2])
     p.add_argument("--epochs", type=int, default=40)
     p.add_argument("--lr", type=float, default=1e-3)
@@ -169,8 +198,13 @@ def main():
     p.add_argument("--num-workers", type=int, default=12)
     args = p.parse_args()
 
+    if args.conditions is None:
+        args.conditions = (COMBINATION_CONDITIONS if args.combinations
+                           else CONDITIONS)
     if args.smoke:
-        args.conditions, args.seeds, args.epochs = ["noise"], [0], 2
+        smoke_condition = ("noise" if "noise" in args.conditions
+                           else args.conditions[0])
+        args.conditions, args.seeds, args.epochs = [smoke_condition], [0], 2
 
     if not torch.cuda.is_available():
         raise RuntimeError("CUDA GPU is not available.")
@@ -183,11 +217,15 @@ def main():
     if args.resume:
         out_dir = Path(args.resume)
         if not (out_dir / "config.json").exists():
-            raise SystemExit(f"{out_dir} is not a Phase 2 results folder.")
+            raise SystemExit(f"{out_dir} is not a training results folder.")
     else:
         stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         name = f"smoke_{stamp}" if args.smoke else stamp
-        out_dir = PROJECT_ROOT / "phase2_results" / name
+        results_root = ("combination_results"
+                        if any(c in COMBINATION_CONDITIONS
+                               for c in args.conditions)
+                        else "phase2_results")
+        out_dir = PROJECT_ROOT / results_root / name
         out_dir.mkdir(parents=True, exist_ok=False)
         with open(out_dir / "config.json", "w") as f:
             json.dump({**vars(args),
