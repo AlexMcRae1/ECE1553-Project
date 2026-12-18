@@ -12,6 +12,7 @@ same evaluator supports both individual and combined augmentation runs.
 Run from the project root:
     python src/evaluate_cifar10c.py phase2_results/<timestamp>
     python src/evaluate_cifar10c.py combination_results/<timestamp>
+    python src/evaluate_cifar10c.py /finetune_results/<timestamp>
 """
 import argparse
 import csv
@@ -24,7 +25,7 @@ import torch
 
 SRC = Path(__file__).resolve().parent
 sys.path.insert(0, str(SRC))
-from models import create_resnet  # noqa: E402
+from models import model_from_checkpoint  # noqa: E402
 
 C10C_DIR = Path("/") / "CIFAR-10-C"
 PHASE1_DIR = SRC.parent / "tuning_results" / "20261213_040130"
@@ -35,8 +36,7 @@ device = torch.device("cuda")
 
 def load_model(path):
     ckpt = torch.load(path, map_location="cpu", weights_only=False)
-    model = create_resnet(dropout=ckpt["summary"]["hyperparameters"]["dropout"])
-    model.load_state_dict(ckpt["state_dict"])
+    model = model_from_checkpoint(ckpt)  # from scratch or ImageNet-pretrained
     return model.to(device, memory_format=torch.channels_last).eval()
 
 
@@ -60,13 +60,17 @@ def model_entries(run_dir):
             config = json.load(f)
         conditions = config["conditions"]
         seeds = config["seeds"]
+        # Fine-tuned (pretrained) runs are labelled separately in the CSV
+        phase = ("phase2" if config.get("model", "cifar_resnet18")
+                 == "cifar_resnet18" else "finetune")
     else:
         # Preserve compatibility with older result folders lacking a config.
         conditions = PHASE1_CONDITIONS
         seeds = DEFAULT_SEEDS
+        phase = "phase2"
 
     # (phase, condition, seed, checkpoint path)
-    entries = [("phase2", condition, seed,
+    entries = [(phase, condition, seed,
                 run_dir / f"{condition}_seed{seed}.pt")
                for seed in seeds for condition in conditions]
     entries += [("phase1", condition, 0,
