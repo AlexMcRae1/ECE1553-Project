@@ -1,0 +1,11 @@
+model,low_freq_error,mid_freq_error,high_freq_error
+Baseline,57.0,76.24,69.56
+Gaussian noise,52.48,43.59,25.65
+Gaussian blur,60.47,74.77,45.09
+Bright./contrast,58.35,76.67,70.72
+JPEG,50.51,56.51,39.9
+Baseline (pretrained),54.37,75.55,65.91
+Gaussian noise (pretrained),49.22,41.99,19.64
+Gaussian blur (pretrained),54.33,76.5,61.25
+Bright./contrast (pretrained),54.12,74.55,65.91
+JPEG (pretrained),51.16,66.65,42.89
